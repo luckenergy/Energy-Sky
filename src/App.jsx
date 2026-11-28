@@ -1139,7 +1139,7 @@ export default function EnergySkyApp() {
       const { data: plansData } = await supabase.from('plans').select('*');
       const plansWithImages = (plansData || []).map(plan => ({
         ...plan,
-        img: plan.img || FALLBACK_PLANS_IMAGES[plan.name] || 'https://via.placeholder.com/400'
+        img: plan.img || plan.image_url || FALLBACK_PLANS_IMAGES[plan.name] || 'https://via.placeholder.com/400'
       }));
       setPlans(plansWithImages);
       const { data: config } = await supabase.from('config').select('value').eq('key', 'pix_gateway').single();
@@ -1521,15 +1521,15 @@ const AssetTimer = ({ asset }) => {
 
                   <div>
                     <p className="text-white font-bold text-lg">
-                      {asset.plans?.name || "Ativo"}
+                      {asset.plan_name_snapshot || asset.plans?.name || "Ativo"}
                     </p>
                     <p className="text-gray-500 text-xs">
                       Investimento: R${" "}
-                      {Number(asset.amount || asset.plans?.price || 0).toFixed(2)}
+                      {Number(asset.plan_price_snapshot ?? asset.amount ?? asset.plans?.price ?? 0).toFixed(2)}
                     </p>
                     <p className="text-green-400 font-bold text-sm">
                       + R${" "}
-                      {Number(asset.plans?.yield || 0).toFixed(2)}
+                      {Number(asset.daily_yield_snapshot ?? asset.plans?.yield ?? 0).toFixed(2)}
                       /dia
                     </p>
                   </div>
@@ -1670,14 +1670,15 @@ const AssetTimer = ({ asset }) => {
         </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {[...plans].sort((a, b) => Number(a.price) - Number(b.price)).map(plan => (
+        {[...plans].filter(plan => plan.active !== false && (!plan.is_promotional || (plan.promo_expires_at && new Date(plan.promo_expires_at).getTime() > Date.now() && (!plan.promo_started_at || new Date(plan.promo_started_at).getTime() <= Date.now())))).sort((a, b) => Number(a.price) - Number(b.price)).map(plan => (
           <div key={plan.id} className="bg-[#111] rounded-3xl border border-[#222] overflow-hidden group hover:border-yellow-500 transition-all">
             <div className="relative overflow-hidden">
               <img src={plan.img} className="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-500" alt="" />
-              <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold text-yellow-500 border border-yellow-500/30">Ativo</div>
+              <div className={`absolute top-3 right-3 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold border ${plan.is_promotional ? 'bg-red-600/90 text-white border-red-400' : 'bg-black/60 text-yellow-500 border-yellow-500/30'}`}>{plan.is_promotional ? 'PROMOCIONAL' : 'Ativo'}</div>
             </div>
             <div className="p-6 space-y-4">
               <h3 className="text-xl font-bold text-white">{plan.name}</h3>
+              {plan.is_promotional && <p className="text-xs text-red-300 font-bold">Oferta por tempo limitado · termina em {new Date(plan.promo_expires_at).toLocaleDateString('pt-BR')}</p>}
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">Preço: <b className="text-white">R$ {plan.price}</b></span>
                 <span className="text-gray-500">Rende: <b className="text-green-400">R$ {plan.yield}/dia</b></span>
@@ -1709,6 +1710,13 @@ const AssetTimer = ({ asset }) => {
     const [startsAt, setStartsAt] = useState('');
     const [expiresAt, setExpiresAt] = useState('');
     const [creatingCode, setCreatingCode] = useState(false);
+    const [promoPlanName, setPromoPlanName] = useState('');
+    const [promoPlanPrice, setPromoPlanPrice] = useState('');
+    const [promoPlanYield, setPromoPlanYield] = useState('');
+    const [promoPlanDays, setPromoPlanDays] = useState('7');
+    const [promoPlanDescription, setPromoPlanDescription] = useState('');
+    const [promoPlanImage, setPromoPlanImage] = useState('');
+    const [creatingPromoPlan, setCreatingPromoPlan] = useState(false);
 
     const loadPromoAdmin = async () => {
       setPromoLoading(true);
@@ -1752,6 +1760,58 @@ const AssetTimer = ({ asset }) => {
       const { data } = await supabase.from('plans').select('*').order('id');
       setAdminPlans(data || []);
       await fetchUserProfile(user.id);
+    };
+
+    const createPromotionalPlan = async (e) => {
+      e.preventDefault();
+      if (creatingPromoPlan) return;
+      const price = Number(promoPlanPrice);
+      const dailyYield = Number(promoPlanYield);
+      const days = Number(promoPlanDays);
+      if (!promoPlanName.trim()) return alert('Informe o nome do plano promocional.');
+      if (!Number.isFinite(price) || price <= 0) return alert('Informe um preço maior que zero.');
+      if (!Number.isFinite(dailyYield) || dailyYield < 0) return alert('Informe um rendimento diário válido.');
+      if (!Number.isInteger(days) || days < 1 || days > 3650) return alert('A validade deve ser de 1 a 3650 dias.');
+      setCreatingPromoPlan(true);
+      try {
+        const { error } = await supabase.rpc('admin_create_promotional_plan', {
+          p_name: promoPlanName.trim(),
+          p_price: price,
+          p_daily_yield: dailyYield,
+          p_duration_days: days,
+          p_description: promoPlanDescription.trim() || null,
+          p_image_url: promoPlanImage.trim() || null
+        });
+        if (error) throw error;
+        setPromoPlanName(''); setPromoPlanPrice(''); setPromoPlanYield('');
+        setPromoPlanDays('7'); setPromoPlanDescription(''); setPromoPlanImage('');
+        const { data } = await supabase.from('plans').select('*').order('id');
+        setAdminPlans(data || []);
+        const { data: refreshedPlans } = await supabase.from('plans').select('*');
+        setPlans((refreshedPlans || []).map(plan => ({ ...plan, img: plan.img || plan.image_url || FALLBACK_PLANS_IMAGES[plan.name] || 'https://via.placeholder.com/400' })));
+        alert('Plano promocional criado e publicado!');
+      } catch (error) {
+        alert('Erro ao criar plano promocional: ' + error.message);
+      } finally { setCreatingPromoPlan(false); }
+    };
+
+    const setPromotionStatus = async (plan, activate) => {
+      if (activate) {
+        const rawDays = window.prompt('Por quantos dias a promoção ficará ativa?', String(plan.promo_duration_days || 7));
+        if (rawDays === null) return;
+        const days = Number(rawDays);
+        if (!Number.isInteger(days) || days < 1 || days > 3650) return alert('Informe uma validade entre 1 e 3650 dias.');
+        const { error } = await supabase.rpc('admin_activate_promotion', { p_plan_id: plan.id, p_duration_days: days });
+        if (error) return alert('Erro ao ativar promoção: ' + error.message);
+      } else {
+        if (!window.confirm(`Retirar '${plan.name}' do catálogo agora? Compras já realizadas não serão alteradas.`)) return;
+        const { error } = await supabase.rpc('admin_deactivate_promotion', { p_plan_id: plan.id });
+        if (error) return alert('Erro ao retirar promoção: ' + error.message);
+      }
+      const { data } = await supabase.from('plans').select('*').order('id');
+      setAdminPlans(data || []);
+      const { data: refreshedPlans } = await supabase.from('plans').select('*');
+      setPlans((refreshedPlans || []).map(item => ({ ...item, img: item.img || item.image_url || FALLBACK_PLANS_IMAGES[item.name] || 'https://via.placeholder.com/400' })));
     };
 
     const createPromoCode = async (e) => {
@@ -2038,6 +2098,22 @@ const AssetTimer = ({ asset }) => {
           )}
         </section>
 
+        <section className="bg-[#111] rounded-3xl border border-red-500/30 p-5 md:p-6 space-y-4">
+          <div>
+            <h3 className="text-xl font-bold text-white">Criar plano promocional</h3>
+            <p className="text-sm text-gray-400 mt-1">A promoção começa imediatamente e sai automaticamente da loja ao vencer. Você também pode retirá-la antes.</p>
+          </div>
+          <form onSubmit={createPromotionalPlan} className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input value={promoPlanName} onChange={e => setPromoPlanName(e.target.value)} placeholder="Nome do plano promocional" required className="bg-black border border-gray-700 p-3 rounded-xl text-white" />
+            <input value={promoPlanPrice} onChange={e => setPromoPlanPrice(e.target.value)} type="number" min="0.01" step="0.01" placeholder="Preço (R$)" required className="bg-black border border-gray-700 p-3 rounded-xl text-white" />
+            <input value={promoPlanYield} onChange={e => setPromoPlanYield(e.target.value)} type="number" min="0" step="0.01" placeholder="Rendimento por dia (R$)" required className="bg-black border border-gray-700 p-3 rounded-xl text-white" />
+            <input value={promoPlanDays} onChange={e => setPromoPlanDays(e.target.value)} type="number" min="1" max="3650" step="1" placeholder="Validade em dias" required className="bg-black border border-gray-700 p-3 rounded-xl text-white" />
+            <input value={promoPlanImage} onChange={e => setPromoPlanImage(e.target.value)} placeholder="URL da imagem (opcional)" className="bg-black border border-gray-700 p-3 rounded-xl text-white md:col-span-2" />
+            <textarea value={promoPlanDescription} onChange={e => setPromoPlanDescription(e.target.value)} placeholder="Descrição (opcional)" rows="2" className="bg-black border border-gray-700 p-3 rounded-xl text-white md:col-span-2" />
+            <button disabled={creatingPromoPlan} className="bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-black p-3 rounded-xl md:col-span-2">{creatingPromoPlan ? 'Criando promoção...' : 'PUBLICAR PLANO PROMOCIONAL'}</button>
+          </form>
+        </section>
+
         <section className="bg-[#111] rounded-3xl border border-[#222] overflow-hidden">
           <div className="p-5 border-b border-[#222]">
             <h3 className="text-xl font-bold text-white">Gerenciar preços e rendimentos dos planos</h3>
@@ -2048,7 +2124,7 @@ const AssetTimer = ({ asset }) => {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm min-w-[520px]">
                 <thead className="bg-[#1a1a1a] text-gray-400">
-                  <tr><th className="p-4">Ativo</th><th className="p-4">Preço</th><th className="p-4">Rendimento</th></tr>
+                  <tr><th className="p-4">Ativo</th><th className="p-4">Preço</th><th className="p-4">Rendimento</th><th className="p-4">Promoção / Controle</th></tr>
                 </thead>
                 <tbody>
                   {adminPlans.map((plan) => (
@@ -2079,6 +2155,15 @@ const AssetTimer = ({ asset }) => {
                             if (Number.isFinite(value) && value !== Number(plan.yield)) updatePlan(plan.id, 'yield', value);
                           }}
                         />
+                      </td>
+                      <td className="p-4 min-w-[230px]">
+                        {plan.is_promotional ? (
+                          <div className="space-y-2">
+                            <p className="text-xs text-red-300 font-bold">PROMOCIONAL · {plan.active && plan.promo_expires_at && new Date(plan.promo_expires_at).getTime() > Date.now() ? `vence ${new Date(plan.promo_expires_at).toLocaleString('pt-BR')}` : 'fora da loja'}</p>
+                            <button onClick={() => setPromotionStatus(plan, false)} disabled={!plan.active} className="bg-red-700 hover:bg-red-600 disabled:opacity-40 text-white text-xs font-bold px-3 py-2 rounded-lg">Retirar promoção</button>
+                            <button onClick={() => setPromotionStatus(plan, true)} className="ml-2 bg-green-700 hover:bg-green-600 text-white text-xs font-bold px-3 py-2 rounded-lg">Reativar</button>
+                          </div>
+                        ) : <span className="text-gray-500 text-xs">Plano normal</span>}
                       </td>
                     </tr>
                   ))}
