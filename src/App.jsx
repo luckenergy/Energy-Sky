@@ -1670,7 +1670,7 @@ const AssetTimer = ({ asset }) => {
         </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {[...plans].filter(plan => plan.active !== false && (!plan.is_promotional || (plan.promo_expires_at && new Date(plan.promo_expires_at).getTime() > Date.now() && (!plan.promo_started_at || new Date(plan.promo_started_at).getTime() <= Date.now())))).sort((a, b) => Number(a.price) - Number(b.price)).map(plan => (
+        {[...plans].filter(plan => plan.active !== false && (!plan.is_promotional || (plan.promo_expires_at && new Date(plan.promo_expires_at).getTime() > Date.now() && (!plan.promo_started_at || new Date(plan.promo_started_at).getTime() <= Date.now())))).sort((a, b) => Number(Boolean(b.is_promotional)) - Number(Boolean(a.is_promotional)) || Number(a.price) - Number(b.price)).map(plan => (
           <div key={plan.id} className="bg-[#111] rounded-3xl border border-[#222] overflow-hidden group hover:border-yellow-500 transition-all">
             <div className="relative overflow-hidden">
               <img src={plan.img} className="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-500" alt="" />
