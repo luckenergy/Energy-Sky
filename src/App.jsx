@@ -80,6 +80,7 @@ function ProfileScreen({ user, session }) {
       success: 'Concluído',
       processed: 'Processado',
       pending: 'Pendente',
+      processing: 'Processando',
       active: 'Ativo',
       rejected: 'Rejeitado',
       cancelled: 'Cancelado',
@@ -583,6 +584,22 @@ const WalletScreen = ({ user, setUser, handleWithdraw }) => {
   const [depositLoading, setDepositLoading] = useState(false);
   const [depositError, setDepositError] = useState('');
   const [pixPayment, setPixPayment] = useState(null);
+    // Atualiza o saldo sozinho enquanto o PIX gerado aguarda pagamento
+  useEffect(() => {
+    if (!pixPayment || !user?.id) return;
+    const startBalance = Number(user?.balance || 0);
+    const interval = setInterval(async () => {
+      const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+      if (data) {
+        setUser(data);
+        if (Number(data.balance || 0) > startBalance) {
+          setPixPayment(null);
+          alert('Depósito confirmado! Saldo atualizado.');
+        }
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [pixPayment, user?.id]);
 
   // Estados de saque
   const [withdrawAmount, setWithdrawAmount] = useState('');
@@ -1247,7 +1264,7 @@ export default function EnergySkyApp() {
 
   const handleWithdraw = async (requestedAmount) => {
     const amountToWithdraw = Number(requestedAmount || user?.balance || 0);
-    if (amountToWithdraw < 20) return alert('Mínimo para saque: R$ 20,00');
+    if (amountToWithdraw < 10) return alert('Mínimo para saque: R$ 10,00');
     if (amountToWithdraw > Number(user?.balance || 0)) return alert('Saldo insuficiente.');
 
     const cleanPix = String(user?.pixKey || '').replace(/\D/g, '');
