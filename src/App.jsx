@@ -75,6 +75,7 @@ function ProfileScreen({ user, session }) {
   const statusLabel = (status) => {
     const labels = {
       approved: 'Aprovado',
+      confirmed: 'Confirmado',
       completed: 'Concluído',
       paid: 'Pago',
       success: 'Concluído',
@@ -1068,7 +1069,7 @@ const handleDeposit = async () => {
 
             <input
               type="number"
-              min="20"
+              min="10"
               step="0.01"
               value={withdrawAmount}
               onChange={(e) => setWithdrawAmount(e.target.value)}
@@ -1118,6 +1119,8 @@ export default function EnergySkyApp() {
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [buying, setBuying] = useState(false);
   const [referralCode, setReferralCode] = useState('');
+  // Prazo padrão dos planos (dias), lido da tabela config
+  const [planDays, setPlanDays] = useState(60);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1169,6 +1172,19 @@ export default function EnergySkyApp() {
 
       if (communityConfig?.value) {
       setCommunityLink(communityConfig.value);
+      }
+
+      // Prazo padrão dos planos (para exibir na loja)
+      try {
+        const { data: durationConfig } = await supabase
+          .from('config')
+          .select('value')
+          .eq('key', 'plan_duration_days')
+          .maybeSingle();
+        const parsedDays = Number(durationConfig?.value);
+        if (Number.isFinite(parsedDays) && parsedDays > 0) setPlanDays(parsedDays);
+      } catch (e) {
+        console.error('Erro ao ler prazo dos planos:', e);
       }
     }
     loadAppData();
@@ -1386,7 +1402,7 @@ useEffect(() => {
   };
 
 
-const AssetTimer = ({ asset }) => {
+const AssetTimer = ({ asset, ended }) => {
   const [timeLeft, setTimeLeft] = useState({
     h: 24,
     m: 0,
@@ -1439,17 +1455,17 @@ const AssetTimer = ({ asset }) => {
             cy="18"
             r="16"
             fill="none"
-            stroke="#eab308"
+            stroke={ended ? "#555" : "#eab308"}
             strokeWidth="3"
             strokeDasharray="100"
-            strokeDashoffset={100 - timeLeft.percent}
+            strokeDashoffset={ended ? 100 : 100 - timeLeft.percent}
             strokeLinecap="round"
             className="transition-all duration-1000"
           />
         </svg>
 
-        <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-yellow-500">
-          {timeLeft.ready ? "100%" : `${Math.ceil(timeLeft.percent)}%`}
+        <div className={`absolute inset-0 flex items-center justify-center text-sm font-bold ${ended ? "text-gray-500" : "text-yellow-500"}`}>
+          {ended ? "0%" : timeLeft.ready ? "100%" : `${Math.ceil(timeLeft.percent)}%`}
         </div>
       </div>
 
@@ -1459,15 +1475,15 @@ const AssetTimer = ({ asset }) => {
         </p>
 
         <p className="text-lg font-mono font-bold text-white tracking-wider">
-          {timeLeft.ready
+          {ended || timeLeft.ready
             ? "00:00:00"
             : `${String(timeLeft.h).padStart(2, "0")}:${String(timeLeft.m).padStart(2, "0")}:${String(timeLeft.s).padStart(2, "0")}`}
         </p>
 
         <p className={`text-xs font-bold mt-1 ${
-          timeLeft.ready ? "text-green-400" : "text-yellow-500"
+          ended ? "text-gray-500" : timeLeft.ready ? "text-green-400" : "text-yellow-500"
         }`}>
-          {timeLeft.ready ? "DISPONÍVEL" : "AGUARDANDO"}
+          {ended ? "ENCERRADO" : timeLeft.ready ? "DISPONÍVEL" : "AGUARDANDO"}
         </p>
       </div>
     </div>
@@ -1517,13 +1533,26 @@ const AssetTimer = ({ asset }) => {
                 ? new Date(asset.created_at).getTime()
                 : Date.now();
 
+            // Prazo do plano
+            const expiresAtMs = asset.expires_at
+              ? new Date(asset.expires_at).getTime()
+              : null;
+            const isExpired = expiresAtMs !== null && clockNow >= expiresAtMs;
+            // Depois do vencimento só vale mais uma coleta (a final)
+            const finalClaimDone =
+              asset.status === 'completed' ||
+              (isExpired && lastClaim >= expiresAtMs);
+            const daysLeft = expiresAtMs !== null
+              ? Math.max(0, Math.ceil((expiresAtMs - clockNow) / 86400000))
+              : null;
+
             const canClaim =
-              clockNow >= lastClaim + 86400000;
+              !finalClaimDone && clockNow >= lastClaim + 86400000;
 
             return (
               <div
                 key={asset.id}
-                className="bg-[#111] p-4 sm:p-5 rounded-3xl border border-[#222] flex flex-col sm:flex-row sm:items-center justify-between gap-5 hover:border-yellow-500/50 transition-all"
+                className={`bg-[#111] p-4 sm:p-5 rounded-3xl border border-[#222] flex flex-col sm:flex-row sm:items-center justify-between gap-5 hover:border-yellow-500/50 transition-all ${finalClaimDone ? 'opacity-70' : ''}`}
               >
                 <div className="flex items-center gap-3 w-full min-w-0">
                   <img
@@ -1549,11 +1578,34 @@ const AssetTimer = ({ asset }) => {
                       {Number(asset.daily_yield_snapshot ?? asset.plans?.yield ?? 0).toFixed(2)}
                       /dia
                     </p>
+                    {expiresAtMs !== null && (
+                      <div className="mt-1 space-y-0.5">
+                        <p className="text-gray-400 text-xs">
+                          Válido até:{" "}
+                          <b className="text-white">
+                            {new Date(expiresAtMs).toLocaleDateString('pt-BR')}
+                          </b>
+                        </p>
+                        <p className={`text-xs font-bold ${
+                          finalClaimDone
+                            ? 'text-red-400'
+                            : isExpired
+                            ? 'text-orange-400'
+                            : 'text-yellow-500'
+                        }`}>
+                          {finalClaimDone
+                            ? 'Plano encerrado'
+                            : isExpired
+                            ? 'Prazo encerrado · colete o último rendimento'
+                            : `${daysLeft} ${daysLeft === 1 ? 'dia restante' : 'dias restantes'}`}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto">
-                  <AssetTimer asset={asset} />
+                  <AssetTimer asset={asset} ended={finalClaimDone} />
 
                   <button
                     onClick={() => claimEarnings(asset.id)}
@@ -1562,6 +1614,8 @@ const AssetTimer = ({ asset }) => {
                   >
                     {claimingId === asset.id
                       ? "Processando..."
+                      : finalClaimDone
+                      ? "Encerrado"
                       : "Sacar Lucro"}
                   </button>
                 </div>
@@ -1700,6 +1754,7 @@ const AssetTimer = ({ asset }) => {
                 <span className="text-gray-500">Preço: <b className="text-white">R$ {plan.price}</b></span>
                 <span className="text-gray-500">Rende: <b className="text-green-400">R$ {plan.yield}/dia</b></span>
               </div>
+              <p className="text-xs text-gray-500">Duração do plano: <b className="text-yellow-500">{planDays} dias</b></p>
               <button onClick={() => handleBuy(plan)} className="w-full bg-white text-black font-bold py-3 rounded-xl hover:bg-yellow-500 transition-colors">Comprar Ativo</button>
             </div>
           </div>
@@ -1734,6 +1789,11 @@ const AssetTimer = ({ asset }) => {
     const [promoPlanDescription, setPromoPlanDescription] = useState('');
     const [promoPlanImage, setPromoPlanImage] = useState('');
     const [creatingPromoPlan, setCreatingPromoPlan] = useState(false);
+    // Prazo dos planos (global e por cliente)
+    const [durationDays, setDurationDays] = useState('60');
+    const [applyExisting, setApplyExisting] = useState(false);
+    const [adminInvestments, setAdminInvestments] = useState([]);
+    const [investSearch, setInvestSearch] = useState('');
 
     const loadPromoAdmin = async () => {
       setPromoLoading(true);
@@ -1755,6 +1815,36 @@ const AssetTimer = ({ asset }) => {
       }
     };
 
+    const loadExpiryAdmin = async () => {
+      try {
+        const { data: cfg } = await supabase
+          .from('config')
+          .select('value')
+          .eq('key', 'plan_duration_days')
+          .maybeSingle();
+        if (cfg?.value) setDurationDays(String(cfg.value));
+
+        const { data: invs } = await supabase
+          .from('investments')
+          .select('id, user_id, plan_name_snapshot, created_at, expires_at, status')
+          .in('status', ['active', 'ativo', 'completed'])
+          .order('created_at', { ascending: false });
+
+        const ids = [...new Set((invs || []).map(i => i.user_id))];
+        const names = {};
+        if (ids.length) {
+          const { data: profs } = await supabase
+            .from('profiles')
+            .select('id, full_name, email')
+            .in('id', ids);
+          (profs || []).forEach(p => { names[p.id] = p.full_name || p.email || p.id; });
+        }
+        setAdminInvestments((invs || []).map(i => ({ ...i, client: names[i.user_id] || i.user_id })));
+      } catch (error) {
+        console.error('Erro ao carregar prazos:', error);
+      }
+    };
+
     useEffect(() => {
       async function loadAdminData() {
         setAdminLoading(true);
@@ -1766,7 +1856,38 @@ const AssetTimer = ({ asset }) => {
       }
       loadAdminData();
       loadPromoAdmin();
+      loadExpiryAdmin();
     }, []);
+
+    const saveGlobalDuration = async () => {
+      const days = Number(durationDays);
+      if (!Number.isInteger(days) || days < 1 || days > 3650) return alert('Informe de 1 a 3650 dias.');
+      if (applyExisting && !window.confirm('Isso recalcula o prazo de TODOS os planos ativos pela data da compra, apagando ajustes individuais. Continuar?')) return;
+      const { error } = await supabase.rpc('admin_set_plan_duration', {
+        p_days: days,
+        p_apply_existing: applyExisting
+      });
+      if (error) return alert('Erro ao salvar prazo: ' + error.message);
+      setPlanDays(days);
+      await loadExpiryAdmin();
+      alert('Prazo atualizado!');
+    };
+
+    const setClientExpiry = async (inv) => {
+      const raw = window.prompt(
+        `Quantos dias a partir de HOJE para vencer o plano de ${inv.client}? (0 = vence agora)`,
+        '30'
+      );
+      if (raw === null) return;
+      const days = Number(raw);
+      if (!Number.isInteger(days) || days < 0 || days > 3650) return alert('Informe de 0 a 3650 dias.');
+      const { error } = await supabase.rpc('admin_set_investment_expiry', {
+        p_investment_id: inv.id,
+        p_days_from_now: days
+      });
+      if (error) return alert('Erro: ' + error.message);
+      await loadExpiryAdmin();
+    };
 
     const updatePlan = async (id, field, value) => {
       const { error } = await supabase.from('plans').update({ [field]: value }).eq('id', id);
@@ -2131,6 +2252,70 @@ const AssetTimer = ({ asset }) => {
           </form>
         </section>
 
+        <section className="bg-[#111] rounded-3xl border border-yellow-500/30 p-5 md:p-6 space-y-4">
+          <div>
+            <h3 className="text-xl font-bold text-white">Prazo dos planos</h3>
+            <p className="text-gray-500 text-sm mt-1">O prazo conta a partir da data da compra. O valor abaixo vale para compras novas.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="number"
+              min="1"
+              max="3650"
+              value={durationDays}
+              onChange={e => setDurationDays(e.target.value)}
+              className="bg-black border border-gray-700 p-3 rounded-xl text-white w-28"
+            />
+            <span className="text-gray-400 text-sm">dias</span>
+            <label className="flex items-center gap-2 text-gray-400 text-sm">
+              <input type="checkbox" checked={applyExisting} onChange={e => setApplyExisting(e.target.checked)} />
+              Aplicar também aos planos ativos
+            </label>
+            <button onClick={saveGlobalDuration} className="bg-yellow-500 text-black font-bold px-5 py-3 rounded-xl">
+              Salvar prazo
+            </button>
+          </div>
+
+          <input
+            value={investSearch}
+            onChange={e => setInvestSearch(e.target.value)}
+            placeholder="Buscar cliente ou plano"
+            className="w-full bg-black border border-gray-700 p-3 rounded-xl text-white"
+          />
+          <div className="overflow-x-auto max-h-96 overflow-y-auto">
+            <table className="w-full text-left text-xs min-w-[650px]">
+              <thead className="text-gray-400 bg-[#1a1a1a]">
+                <tr>
+                  <th className="p-3">Cliente</th>
+                  <th className="p-3">Plano</th>
+                  <th className="p-3">Compra</th>
+                  <th className="p-3">Vence</th>
+                  <th className="p-3">Situação</th>
+                  <th className="p-3"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {adminInvestments
+                  .filter(i => `${i.client} ${i.plan_name_snapshot}`.toLowerCase().includes(investSearch.toLowerCase()))
+                  .map(inv => (
+                    <tr key={inv.id} className="border-t border-[#222]">
+                      <td className="p-3 text-white">{inv.client}</td>
+                      <td className="p-3 text-gray-300">{inv.plan_name_snapshot}</td>
+                      <td className="p-3 text-gray-400">{new Date(inv.created_at).toLocaleDateString('pt-BR')}</td>
+                      <td className="p-3 text-yellow-500">{inv.expires_at ? new Date(inv.expires_at).toLocaleDateString('pt-BR') : '—'}</td>
+                      <td className="p-3 text-gray-400">{inv.status === 'completed' ? 'Encerrado' : 'Ativo'}</td>
+                      <td className="p-3">
+                        <button onClick={() => setClientExpiry(inv)} className="bg-[#333] text-white px-3 py-2 rounded-lg font-bold">
+                          Alterar prazo
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <section className="bg-[#111] rounded-3xl border border-[#222] overflow-hidden">
           <div className="p-5 border-b border-[#222]">
             <h3 className="text-xl font-bold text-white">Gerenciar preços e rendimentos dos planos</h3>
@@ -2229,6 +2414,7 @@ const AssetTimer = ({ asset }) => {
             <div className="bg-[#1a1a1a] rounded-2xl p-5 space-y-4 mb-6">
               <div className="flex justify-between"><span className="text-gray-500">Plano</span><strong className="text-white">{selectedPlan.name}</strong></div>
               <div className="flex justify-between"><span className="text-gray-500">Valor</span><strong className="text-yellow-500">R$ {Number(selectedPlan.price).toFixed(2)}</strong></div>
+              <div className="flex justify-between"><span className="text-gray-500">Duração</span><strong className="text-white">{planDays} dias</strong></div>
             </div>
             <div className="flex flex-col gap-3">
               <button
