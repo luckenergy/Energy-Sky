@@ -1754,7 +1754,7 @@ const AssetTimer = ({ asset, ended }) => {
                 <span className="text-gray-500">Preço: <b className="text-white">R$ {plan.price}</b></span>
                 <span className="text-gray-500">Rende: <b className="text-green-400">R$ {plan.yield}/dia</b></span>
               </div>
-              <p className="text-xs text-gray-500">Duração do plano: <b className="text-yellow-500">{planDays} dias</b></p>
+              <p className="text-xs text-gray-500">Duração do plano: <b className="text-yellow-500">{plan.plan_duration_days || planDays} dias</b></p>
               <button onClick={() => handleBuy(plan)} className="w-full bg-white text-black font-bold py-3 rounded-xl hover:bg-yellow-500 transition-colors">Comprar Ativo</button>
             </div>
           </div>
@@ -1886,6 +1886,28 @@ const AssetTimer = ({ asset, ended }) => {
         p_days_from_now: days
       });
       if (error) return alert('Erro: ' + error.message);
+      await loadExpiryAdmin();
+    };
+
+    const setPlanDuration = async (plan, days) => {
+      if (days !== null && (!Number.isInteger(days) || days < 1 || days > 3650)) {
+        return alert('Informe um prazo de 1 a 3650 dias (ou deixe vazio para usar o prazo padrão).');
+      }
+      const applyToExisting = window.confirm(
+        `Prazo de '${plan.name}': ${days === null ? 'padrão global' : days + ' dias'}.\n\n` +
+        `OK = aplicar também às compras já feitas deste plano (recalcula pela data da compra).\n` +
+        `Cancelar = vale só para compras novas.`
+      );
+      const { error } = await supabase.rpc('admin_set_single_plan_duration', {
+        p_plan_id: plan.id,
+        p_days: days,
+        p_apply_existing: applyToExisting
+      });
+      if (error) return alert('Erro ao salvar prazo do plano: ' + error.message);
+      const { data } = await supabase.from('plans').select('*').order('id');
+      setAdminPlans(data || []);
+      const { data: refreshedPlans } = await supabase.from('plans').select('*');
+      setPlans((refreshedPlans || []).map(item => ({ ...item, img: item.img || item.image_url || FALLBACK_PLANS_IMAGES[item.name] || 'https://via.placeholder.com/400' })));
       await loadExpiryAdmin();
     };
 
@@ -2255,7 +2277,7 @@ const AssetTimer = ({ asset, ended }) => {
         <section className="bg-[#111] rounded-3xl border border-yellow-500/30 p-5 md:p-6 space-y-4">
           <div>
             <h3 className="text-xl font-bold text-white">Prazo dos planos</h3>
-            <p className="text-gray-500 text-sm mt-1">O prazo conta a partir da data da compra. O valor abaixo vale para compras novas.</p>
+            <p className="text-gray-500 text-sm mt-1">Prazo padrão, usado só pelos planos que não têm prazo próprio. Para definir plano por plano, use a coluna "Prazo (dias)" na tabela de planos mais abaixo.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <input
@@ -2326,7 +2348,7 @@ const AssetTimer = ({ asset, ended }) => {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm min-w-[520px]">
                 <thead className="bg-[#1a1a1a] text-gray-400">
-                  <tr><th className="p-4">Ativo</th><th className="p-4">Preço</th><th className="p-4">Rendimento</th><th className="p-4">Promoção / Controle</th></tr>
+                  <tr><th className="p-4">Ativo</th><th className="p-4">Preço</th><th className="p-4">Rendimento</th><th className="p-4">Prazo (dias)</th><th className="p-4">Promoção / Controle</th></tr>
                 </thead>
                 <tbody>
                   {adminPlans.map((plan) => (
@@ -2355,6 +2377,24 @@ const AssetTimer = ({ asset, ended }) => {
                           onBlur={(e) => {
                             const value = Number(e.target.value);
                             if (Number.isFinite(value) && value !== Number(plan.yield)) updatePlan(plan.id, 'yield', value);
+                          }}
+                        />
+                      </td>
+                      <td className="p-4">
+                        <input
+                          key={`dur-${plan.id}-${plan.plan_duration_days ?? 'padrao'}`}
+                          type="number"
+                          min="1"
+                          max="3650"
+                          step="1"
+                          className="bg-black border border-gray-700 p-2 rounded text-white w-24"
+                          defaultValue={plan.plan_duration_days ?? ''}
+                          placeholder={`${planDays} (padrão)`}
+                          onBlur={(e) => {
+                            const raw = e.target.value.trim();
+                            const newValue = raw === '' ? null : Number(raw);
+                            const current = plan.plan_duration_days ?? null;
+                            if (newValue !== current) setPlanDuration(plan, newValue);
                           }}
                         />
                       </td>
@@ -2414,7 +2454,7 @@ const AssetTimer = ({ asset, ended }) => {
             <div className="bg-[#1a1a1a] rounded-2xl p-5 space-y-4 mb-6">
               <div className="flex justify-between"><span className="text-gray-500">Plano</span><strong className="text-white">{selectedPlan.name}</strong></div>
               <div className="flex justify-between"><span className="text-gray-500">Valor</span><strong className="text-yellow-500">R$ {Number(selectedPlan.price).toFixed(2)}</strong></div>
-              <div className="flex justify-between"><span className="text-gray-500">Duração</span><strong className="text-white">{planDays} dias</strong></div>
+              <div className="flex justify-between"><span className="text-gray-500">Duração</span><strong className="text-white">{selectedPlan.plan_duration_days || planDays} dias</strong></div>
             </div>
             <div className="flex flex-col gap-3">
               <button
