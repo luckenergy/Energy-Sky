@@ -1794,6 +1794,7 @@ const AssetTimer = ({ asset, ended }) => {
     const [applyExisting, setApplyExisting] = useState(false);
     const [adminInvestments, setAdminInvestments] = useState([]);
     const [investSearch, setInvestSearch] = useState('');
+    const [syncingWithdrawals, setSyncingWithdrawals] = useState(false);
 
     const loadPromoAdmin = async () => {
       setPromoLoading(true);
@@ -1887,6 +1888,31 @@ const AssetTimer = ({ asset, ended }) => {
       });
       if (error) return alert('Erro: ' + error.message);
       await loadExpiryAdmin();
+    };
+
+    const syncWithdrawals = async () => {
+      if (syncingWithdrawals) return;
+      setSyncingWithdrawals(true);
+      try {
+        const { data, error } = await supabase.functions.invoke('sync-pix-withdrawals', { body: {} });
+        if (error) {
+          const errorBody = await error.context?.json?.().catch(() => null);
+          throw new Error(errorBody?.error || error.message || 'Falha na conferência.');
+        }
+        if (data?.error) throw new Error(data.error);
+        alert(
+          `Saques verificados: ${data.verificados}\n` +
+          `Concluídos: ${data.concluidos}\n` +
+          `Falhos (estornados): ${data.falhos_estornados}\n` +
+          `Ainda pendentes: ${data.ainda_pendentes}\n` +
+          `Erros: ${data.erros}` +
+          (data.detalhes?.length ? `\n\n${data.detalhes.join('\n')}` : '')
+        );
+      } catch (error) {
+        alert('Erro ao conferir saques: ' + error.message);
+      } finally {
+        setSyncingWithdrawals(false);
+      }
     };
 
     const setPlanDuration = async (plan, days) => {
@@ -2272,6 +2298,22 @@ const AssetTimer = ({ asset, ended }) => {
             <textarea value={promoPlanDescription} onChange={e => setPromoPlanDescription(e.target.value)} placeholder="Descrição (opcional)" rows="2" className="bg-black border border-gray-700 p-3 rounded-xl text-white md:col-span-2" />
             <button disabled={creatingPromoPlan} className="bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-black p-3 rounded-xl md:col-span-2">{creatingPromoPlan ? 'Criando promoção...' : 'PUBLICAR PLANO PROMOCIONAL'}</button>
           </form>
+        </section>
+
+        <section className="bg-[#111] rounded-3xl border border-green-500/30 p-5 md:p-6 space-y-3">
+          <div>
+            <h3 className="text-xl font-bold text-white">Conferir saques pendentes</h3>
+            <p className="text-gray-500 text-sm mt-1">
+              Consulta a MisticPay e marca como concluídos os saques que já foram pagos. Se algum tiver falhado lá, o valor volta para o saldo do cliente.
+            </p>
+          </div>
+          <button
+            onClick={syncWithdrawals}
+            disabled={syncingWithdrawals}
+            className="bg-green-600 hover:bg-green-500 text-white font-bold px-5 py-3 rounded-xl disabled:opacity-50"
+          >
+            {syncingWithdrawals ? 'Conferindo...' : 'Conferir saques agora'}
+          </button>
         </section>
 
         <section className="bg-[#111] rounded-3xl border border-yellow-500/30 p-5 md:p-6 space-y-4">
