@@ -36,6 +36,209 @@ const FALLBACK_PLANS_IMAGES = {
   'Central Nuclear': 'https://images.pexels.com/photos/18335700/pexels-photo-18335700.jpeg?auto=compress&cs=tinysrgb&w=400',
 };
 
+
+// ======================= TEMA DE NATAL (somente visual) =======================
+const XMAS_CSS = String.raw`
+@keyframes xmas-fall {
+  0%   { transform: translate3d(0, -6vh, 0); }
+  100% { transform: translate3d(var(--xmas-drift, 20px), 108vh, 0); }
+}
+@keyframes xmas-twinkle {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .35; }
+}
+@keyframes xmas-sway {
+  0%, 100% { transform: rotate(-5deg); }
+  50%      { transform: rotate(5deg); }
+}
+@keyframes xmas-shine {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.xmas-root {
+  background-color: #0a0a0a;
+  background-image:
+    radial-gradient(1100px 520px at 8% -8%, rgba(220, 38, 38, .16), transparent 60%),
+    radial-gradient(1000px 520px at 100% 0%, rgba(22, 163, 74, .13), transparent 60%),
+    radial-gradient(900px 600px at 50% 120%, rgba(234, 179, 8, .07), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Cartões: efeito vidro escuro mais refinado */
+.xmas-root .bg-\[\#111\] {
+  background-color: #111;
+  background-image: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,0) 45%);
+}
+.xmas-root .border-\[\#222\] { border-color: rgba(255,255,255,.08); }
+.xmas-root .rounded-3xl.bg-\[\#111\] {
+  box-shadow: 0 14px 34px -16px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.05);
+}
+
+/* Títulos com brilho dourado */
+.xmas-gold-text {
+  background: linear-gradient(90deg, #fde68a, #eab308, #fde68a, #eab308);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: xmas-shine 6s linear infinite;
+}
+
+/* Listra de bengala doce */
+.xmas-candy {
+  background: repeating-linear-gradient(45deg, #ffffff 0 10px, #dc2626 10px 20px);
+}
+
+/* Cartão de plano com brilho ao passar o mouse */
+.xmas-plan-card { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.xmas-plan-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 40px -18px rgba(234,179,8,.45), 0 0 0 1px rgba(234,179,8,.35);
+}
+
+/* Neve */
+.xmas-snowflake {
+  position: absolute;
+  top: -10px;
+  border-radius: 9999px;
+  background: #fff;
+  filter: blur(.4px);
+  will-change: transform;
+  animation: xmas-fall linear infinite;
+}
+
+/* Luzinhas */
+.xmas-bulb {
+  position: absolute;
+  width: 9px;
+  height: 14px;
+  margin-left: -4.5px;
+  border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
+  animation: xmas-twinkle 1.8s ease-in-out infinite;
+}
+.xmas-bulb::before {
+  content: "";
+  position: absolute;
+  top: -4px; left: 2px;
+  width: 5px; height: 5px;
+  background: #4b5563;
+  border-radius: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snowflake, .xmas-bulb, .xmas-gold-text { animation: none !important; }
+}
+`;
+
+const SNOWFLAKES = Array.from({ length: 34 }, (_, i) => ({
+  left: (i * 37) % 100,
+  size: 3 + ((i * 5) % 5),
+  duration: 11 + ((i * 7) % 12),
+  delay: -((i * 11) % 22),
+  drift: (i % 2 === 0 ? 1 : -1) * (20 + ((i * 13) % 50)),
+  opacity: 0.4 + (((i * 3) % 5) / 10),
+}));
+
+const LIGHT_COLORS = ['#ef4444', '#facc15', '#22c55e', '#38bdf8'];
+const LIGHT_COUNT = 26;
+const LIGHTS_WIRE = (() => {
+  const w = 1000 / LIGHT_COUNT;
+  let d = 'M0,3';
+  for (let i = 0; i < LIGHT_COUNT; i += 1) {
+    d += ` Q${(i + 0.5) * w},22 ${(i + 1) * w},3`;
+  }
+  return d;
+})();
+
+function SantaHat({ className = '' }) {
+  return (
+    <svg viewBox="0 0 64 56" className={className} aria-hidden="true">
+      <path d="M8 42 C10 18 28 5 49 10 C44 19 46 31 58 42 Z" fill="#dc2626" />
+      <path d="M8 42 C12 30 20 22 30 18 C24 28 24 36 30 42 Z" fill="#b91c1c" opacity=".55" />
+      <rect x="4" y="36" width="58" height="13" rx="6.5" fill="#f8fafc" />
+      <circle cx="50" cy="10" r="7.5" fill="#f8fafc" />
+    </svg>
+  );
+}
+
+function Ornaments({ className = '' }) {
+  const balls = [['#dc2626', 16], ['#eab308', 24], ['#16a34a', 19]];
+  return (
+    <div className={`pointer-events-none absolute top-0 right-8 flex gap-5 ${className}`} aria-hidden="true">
+      {balls.map(([color, string], i) => (
+        <div
+          key={i}
+          className="flex flex-col items-center"
+          style={{ transformOrigin: 'top center', animation: `xmas-sway ${3 + i * 0.7}s ease-in-out infinite` }}
+        >
+          <span style={{ width: 1, height: string, background: 'rgba(255,255,255,.35)' }} />
+          <span
+            style={{
+              width: 18,
+              height: 18,
+              borderRadius: 9999,
+              background: `radial-gradient(circle at 30% 30%, rgba(255,255,255,.75), ${color} 55%)`,
+              boxShadow: `0 0 12px ${color}88`,
+            }}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function XmasDecor() {
+  return (
+    <>
+      <style>{XMAS_CSS}</style>
+
+      {/* Neve caindo (não bloqueia cliques) */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-[20]" aria-hidden="true">
+        {SNOWFLAKES.map((f, i) => (
+          <span
+            key={i}
+            className="xmas-snowflake"
+            style={{
+              left: `${f.left}%`,
+              width: f.size,
+              height: f.size,
+              opacity: f.opacity,
+              animationDuration: `${f.duration}s`,
+              animationDelay: `${f.delay}s`,
+              '--xmas-drift': `${f.drift}px`,
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Fio de luzinhas no topo */}
+      <div className="fixed top-0 left-0 right-0 h-7 pointer-events-none z-[60]" aria-hidden="true">
+        <svg className="absolute inset-0 w-full h-full" viewBox="0 0 1000 28" preserveAspectRatio="none">
+          <path d={LIGHTS_WIRE} fill="none" stroke="#4b5563" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {Array.from({ length: LIGHT_COUNT }).map((_, i) => {
+          const color = LIGHT_COLORS[i % LIGHT_COLORS.length];
+          return (
+            <span
+              key={i}
+              className="xmas-bulb"
+              style={{
+                left: `${((i + 0.5) / LIGHT_COUNT) * 100}%`,
+                top: '11px',
+                background: color,
+                boxShadow: `0 0 10px 2px ${color}99`,
+                animationDelay: `${(i % 4) * 0.4}s`,
+              }}
+            />
+          );
+        })}
+      </div>
+    </>
+  );
+}
+// =============================================================================
+
 function NavItem({ icon, label, active, onClick }) {
   return (
     <button 
@@ -1629,11 +1832,13 @@ const AssetTimer = ({ asset, ended }) => {
 };
   const AuthScreen = () => (
     <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] text-white p-4">
-      <div className="w-full max-w-md bg-[#111] border border-[#222] p-8 rounded-3xl shadow-2xl">
+      <div className="relative w-full max-w-md bg-[#111] border border-yellow-500/20 p-8 rounded-3xl shadow-2xl">
+        <div className="absolute top-0 left-8 right-8 h-1 rounded-b-full xmas-candy" />
         <div className="text-center mb-8">
           <div className="inline-flex p-3 bg-yellow-500/10 rounded-full mb-4"><ShieldCheck className="text-yellow-500 w-8 h-8" /></div>
-          <h1 className="text-3xl font-black tracking-tighter">SKYNET <span className="text-yellow-500">ENERGY</span></h1>
+          <h1 className="relative inline-block text-3xl font-black tracking-tighter"><SantaHat className="absolute -top-7 -left-6 w-12 -rotate-[18deg] drop-shadow-lg" />SKYNET <span className="xmas-gold-text">ENERGY</span></h1>
           <p className="text-gray-500 mt-2">{authMode === 'login' ? 'Acesse sua conta' : 'Crie sua conta'}</p>
+          <p className="text-[11px] mt-3 text-red-400 font-bold tracking-[0.25em]">🎄 FELIZ NATAL 🎄</p>
         </div>
         <form onSubmit={handleAuth} className="space-y-4">
           {authMode === 'register' && (
@@ -1657,13 +1862,16 @@ const AssetTimer = ({ asset, ended }) => {
     <div className="p-6 max-w-5xl mx-auto space-y-8">
 
       {/* CABEÇALHO SKYNET ENERGY */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-[#171717] via-[#111] to-[#1c1605] border border-yellow-500/30 rounded-3xl p-6 md:p-8">
+      <div className="relative overflow-hidden bg-gradient-to-r from-[#2a0b0b] via-[#111] to-[#0c2314] border border-yellow-500/40 rounded-3xl p-6 md:p-8">
+        <div className="absolute top-0 left-0 right-0 h-1.5 xmas-candy" />
+        <Ornaments />
         <div className="absolute -right-10 -top-10 w-48 h-48 bg-yellow-500/10 rounded-full blur-3xl" />
 
         <div className="relative flex flex-col sm:flex-row items-center justify-between gap-5">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 shrink-0 rounded-2xl bg-yellow-500 flex items-center justify-center shadow-lg shadow-yellow-500/20">
+            <div className="relative w-16 h-16 shrink-0 rounded-2xl bg-gradient-to-br from-yellow-300 to-yellow-500 flex items-center justify-center shadow-lg shadow-yellow-500/30">
               <Zap className="w-9 h-9 text-black" />
+              <SantaHat className="absolute -top-5 -right-4 w-11 rotate-[16deg] z-10 drop-shadow-lg" />
             </div>
 
             <div>
@@ -1676,8 +1884,8 @@ const AssetTimer = ({ asset, ended }) => {
             </div>
           </div>
 
-          <div className="text-yellow-500 text-xs font-bold tracking-[0.2em] border border-yellow-500/30 rounded-full px-4 py-2">
-            ENERGIA DO FUTURO
+          <div className="text-yellow-400 text-xs font-bold tracking-[0.2em] border border-yellow-500/40 bg-black/30 rounded-full px-4 py-2">
+            🎄 FELIZ NATAL
           </div>
         </div>
       </div>
@@ -1685,12 +1893,13 @@ const AssetTimer = ({ asset, ended }) => {
         <div className="bg-[#111] p-6 rounded-3xl border border-[#222]"><p className="text-gray-500 text-sm">Saldo Disponível</p><h2 className="text-3xl font-bold text-white">R$ {user?.balance?.toFixed(2) || '0.00'}</h2></div>
         <div className="bg-[#111] p-6 rounded-3xl border border-[#222]"><p className="text-gray-500 text-sm">Total Sacado</p><h2 className="text-3xl font-bold text-white">R$ {user?.total_withdrawn?.toFixed(2) || '0.00'}</h2></div>
       </div>
-      <div className="bg-yellow-500 p-8 rounded-3xl text-black flex flex-col md:flex-row justify-between items-center gap-4">
+      <div className="relative overflow-hidden bg-gradient-to-r from-red-800 via-red-600 to-red-800 p-8 rounded-3xl text-white flex flex-col md:flex-row justify-between items-center gap-4 border border-red-400/40 shadow-lg shadow-red-900/40">
+        <div className="absolute top-0 left-0 right-0 h-1.5 xmas-candy" />
         <div className="text-center md:text-left">
           <h3 className="text-2xl font-black uppercase italic">Olá, {user?.full_name || 'Investidor'}!</h3>
           <p className="font-medium opacity-80">Seu império energético está crescendo.</p>
         </div>
-        <button onClick={() => setPage('shop')} className="bg-black text-white px-6 py-3 rounded-2xl font-bold hover:scale-105 transition-transform">Investir Agora</button>
+        <button onClick={() => setPage('shop')} className="bg-gradient-to-r from-yellow-300 to-yellow-500 text-black px-6 py-3 rounded-2xl font-black shadow-lg shadow-black/30 hover:scale-105 transition-transform">Investir Agora</button>
       </div>
       <div className="space-y-6">
         <div className="text-center space-y-2">
@@ -1730,7 +1939,7 @@ const AssetTimer = ({ asset, ended }) => {
   const Shop = () => (
     <div className="p-6 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-8">
-        <h2 className="text-3xl font-bold text-white">Catálogo de <span className="text-yellow-500">Ativos</span></h2>
+        <h2 className="text-3xl font-bold text-white">🎄 Catálogo de <span className="xmas-gold-text">Ativos</span></h2>
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="bg-[#111] px-4 py-2 rounded-xl border border-[#222] text-yellow-500 font-bold">
             Real: R$ {Number(user?.balance || 0).toFixed(2)}
@@ -1742,9 +1951,11 @@ const AssetTimer = ({ asset, ended }) => {
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {[...plans].filter(plan => plan.active !== false && (!plan.is_promotional || (plan.promo_expires_at && new Date(plan.promo_expires_at).getTime() > Date.now() && (!plan.promo_started_at || new Date(plan.promo_started_at).getTime() <= Date.now())))).sort((a, b) => Number(Boolean(b.is_promotional)) - Number(Boolean(a.is_promotional)) || Number(a.price) - Number(b.price)).map(plan => (
-          <div key={plan.id} className="bg-[#111] rounded-3xl border border-[#222] overflow-hidden group hover:border-yellow-500 transition-all">
+          <div key={plan.id} className="xmas-plan-card bg-[#111] rounded-3xl border border-[#222] overflow-hidden group hover:border-yellow-500">
             <div className="relative overflow-hidden">
               <img src={plan.img} className="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-500" alt="" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#111] via-transparent to-transparent pointer-events-none" />
+              <div className="absolute top-3 left-3 w-9 h-9 rounded-xl bg-red-600/90 border border-red-300/40 flex items-center justify-center text-lg shadow-lg">🎁</div>
               <div className={`absolute top-3 right-3 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold border ${plan.is_promotional ? 'bg-red-600/90 text-white border-red-400' : 'bg-black/60 text-yellow-500 border-yellow-500/30'}`}>{plan.is_promotional ? 'PROMOCIONAL' : 'Ativo'}</div>
             </div>
             <div className="p-6 space-y-4">
@@ -1755,7 +1966,7 @@ const AssetTimer = ({ asset, ended }) => {
                 <span className="text-gray-500">Rende: <b className="text-green-400">R$ {plan.yield}/dia</b></span>
               </div>
               <p className="text-xs text-gray-500">Duração do plano: <b className="text-yellow-500">{plan.plan_duration_days || planDays} dias</b></p>
-              <button onClick={() => handleBuy(plan)} className="w-full bg-white text-black font-bold py-3 rounded-xl hover:bg-yellow-500 transition-colors">Comprar Ativo</button>
+              <button onClick={() => handleBuy(plan)} className="w-full bg-gradient-to-r from-yellow-300 to-yellow-500 text-black font-black py-3 rounded-xl shadow-lg shadow-yellow-500/10 hover:from-red-500 hover:to-red-600 hover:text-white transition-all">Comprar Ativo</button>
             </div>
           </div>
         ))}
@@ -2461,12 +2672,18 @@ const AssetTimer = ({ asset, ended }) => {
   };
 
   if (loading) return (<div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center"><Loader2 className="w-10 h-10 text-yellow-500 animate-spin" /></div>);
-  if (page === 'auth') return <AuthScreen />;
+  if (page === 'auth') return (
+    <div className="xmas-root">
+      <XmasDecor />
+      <AuthScreen />
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white font-sans">
+    <div className="xmas-root min-h-screen bg-[#0a0a0a] text-white font-sans">
+      <XmasDecor />
       <nav className="fixed bottom-0 left-0 right-0 bg-[#111] border-t border-[#222] p-4 flex justify-around items-center z-40 md:top-0 md:left-0 md:w-64 md:h-full md:flex-col md:justify-start md:gap-8 md:pt-12">
-        <div className="hidden md:block text-center mb-8"><h1 className="text-2xl font-black tracking-tighter">ENERGY <span className="text-yellow-500">SKY</span></h1></div>
+        <div className="hidden md:block text-center mb-8"><h1 className="relative inline-block text-2xl font-black tracking-tighter"><SantaHat className="absolute -top-5 -left-4 w-9 -rotate-[18deg] drop-shadow-lg" />ENERGY <span className="text-yellow-500">SKY</span></h1></div>
         <NavItem icon={<LayoutDashboard />} label="Home" active={page === 'dashboard'} onClick={() => setPage('dashboard')} />
         <NavItem icon={<ShoppingBag />} label="Investir" active={page === 'shop'} onClick={() => setPage('shop')} />
         <NavItem icon={<TrendingUp />} label="Meus Ativos" active={page === 'my-investments'} onClick={() => setPage('my-investments')} />
@@ -2518,7 +2735,7 @@ const AssetTimer = ({ asset, ended }) => {
           </div>
         </div>
       )}
-      <main className="pb-24 md:pb-0 md:pl-64">
+      <main className="pb-24 md:pb-0 md:pl-64 pt-7">
         {page === 'dashboard' && <Dashboard />}
         {page === 'shop' && <Shop />}
         {page === 'my-investments' && <MyInvestments />}
