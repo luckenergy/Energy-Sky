@@ -188,6 +188,17 @@ function Ornaments({ className = '' }) {
   );
 }
 
+function SnowCap({ className = '' }) {
+  return (
+    <svg viewBox="0 0 400 34" preserveAspectRatio="none" className={className} aria-hidden="true">
+      <path
+        d="M0 0H400V12C380 12 378 26 356 26C334 26 332 10 308 10C284 10 282 30 256 30C230 30 228 12 204 12C180 12 176 28 150 28C124 28 122 8 96 8C70 8 68 24 44 24C22 24 18 10 0 12Z"
+        fill="#f8fafc"
+      />
+    </svg>
+  );
+}
+
 function XmasDecor() {
   return (
     <>
@@ -332,13 +343,15 @@ function ProfileScreen({ user, session }) {
   return (
     <div className="p-5 md:p-8 max-w-6xl mx-auto space-y-8 pb-32">
       <div >
-        <h2 className="text-3xl font-black text-white">Meu <span className="text-yellow-500">Perfil</span></h2>
+        <h2 className="text-3xl font-black text-white">🎄 Meu <span className="xmas-gold-text">Perfil</span></h2>
         <p className="text-gray-500 mt-2">Consulte seus dados e seu histórico financeiro.</p>
       </div>
-      <div className="bg-[#111] border border-[#222] rounded-3xl p-6 space-y-5">
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-yellow-500/10 flex items-center justify-center">
+      <div className="relative overflow-hidden bg-[#111] border border-yellow-500/20 rounded-3xl p-6 space-y-5">
+        <div className="absolute top-0 left-0 right-0 h-1.5 xmas-candy" />
+        <div className="flex items-center gap-4 pt-2">
+          <div className="relative w-16 h-16 rounded-2xl bg-yellow-500/10 flex items-center justify-center">
             <Users className="w-8 h-8 text-yellow-500" />
+            <SantaHat className="absolute -top-5 -right-4 w-11 rotate-[16deg] z-10 drop-shadow-lg" />
           </div>
           <div>
             <h3 className="text-xl font-bold text-white">{user?.full_name || 'Cliente'}</h3>
@@ -371,7 +384,7 @@ function ProfileScreen({ user, session }) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-[#111] border border-[#222] rounded-3xl p-6">
           <div className="flex items-center justify-between">
-            <p className="text-gray-500 text-sm">Total investido ativo</p>
+            <p className="text-gray-500 text-sm">🎁 Total investido ativo</p>
             <TrendingUp className="text-green-400" />
           </div>
           <h3 className="text-3xl font-black text-green-400 mt-3">{money(totalInvested)}</h3>
@@ -386,7 +399,7 @@ function ProfileScreen({ user, session }) {
       </div>
       <div className="bg-[#111] border border-[#222] rounded-3xl overflow-hidden">
         <div className="p-6 border-b border-[#222] flex flex-col md:flex-row justify-between gap-4">
-          <h3 className="text-xl font-bold text-white">Histórico financeiro</h3>
+          <h3 className="text-xl font-bold text-white">🎄 Histórico financeiro</h3>
           <select value={filter} onChange={e => setFilter(e.target.value)} className="bg-[#1a1a1a] border border-[#333] text-white rounded-xl p-3 outline-none">
             <option value="all">Todas as movimentações</option>
             <option value="purchase">Investimentos</option>
@@ -1052,14 +1065,18 @@ const handleDeposit = async () => {
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-8">
-      <div className="bg-[#111] p-8 rounded-3xl border border-[#222] space-y-8">
+      <div className="relative overflow-hidden bg-[#111] p-8 rounded-3xl border border-yellow-500/20 space-y-8">
+        <div className="absolute top-0 left-0 right-0 h-1.5 xmas-candy" />
 
         {/* Cabeçalho */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#222] pb-6">
           <div className="flex items-center gap-4">
-            <Wallet className="text-yellow-500 w-8 h-8" />
+            <span className="relative">
+              <Wallet className="text-yellow-500 w-8 h-8" />
+              <SantaHat className="absolute -top-5 -right-4 w-9 rotate-[16deg] drop-shadow-lg" />
+            </span>
             <h2 className="text-2xl font-bold text-white">
-              Carteira Digital
+              🎄 Carteira <span className="xmas-gold-text">Digital</span>
             </h2>
           </div>
 
@@ -1083,7 +1100,7 @@ const handleDeposit = async () => {
         {/* Resgate de cupom promocional */}
         <div className="space-y-3 border-b border-[#222] pb-6">
           <div>
-            <h3 className="text-white font-bold">Resgatar cupom</h3>
+            <h3 className="text-white font-bold">🎁 Resgatar cupom</h3>
             <p className="text-gray-500 text-xs mt-1">
               Digite seu código para receber crédito promocional ou um plano.
             </p>
@@ -1639,18 +1656,31 @@ const AssetTimer = ({ asset, ended }) => {
     return () => clearInterval(interval);
   }, [asset.last_claim, asset.created_at]);
 
-  return (
-    <div className="flex flex-col items-center justify-center gap-3 min-w-[110px]">
+  const timeText = ended || timeLeft.ready
+    ? "00:00:00"
+    : `${String(timeLeft.h).padStart(2, "0")}:${String(timeLeft.m).padStart(2, "0")}:${String(timeLeft.s).padStart(2, "0")}`;
 
-      <div className="relative w-20 h-20">
+  const percentText = ended
+    ? "0%"
+    : timeLeft.ready
+    ? "100%"
+    : `${Math.ceil(timeLeft.percent)}%`;
+
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <p className="text-[10px] text-gray-400 tracking-[0.25em]">
+        TEMPO RESTANTE
+      </p>
+
+      <div className="relative w-44 h-44">
         <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
           <circle
             cx="18"
             cy="18"
             r="16"
             fill="none"
-            stroke="#333"
-            strokeWidth="3"
+            stroke="#2a2a2a"
+            strokeWidth="2.4"
           />
 
           <circle
@@ -1659,7 +1689,7 @@ const AssetTimer = ({ asset, ended }) => {
             r="16"
             fill="none"
             stroke={ended ? "#555" : "#eab308"}
-            strokeWidth="3"
+            strokeWidth="2.4"
             strokeDasharray="100"
             strokeDashoffset={ended ? 100 : 100 - timeLeft.percent}
             strokeLinecap="round"
@@ -1667,28 +1697,21 @@ const AssetTimer = ({ asset, ended }) => {
           />
         </svg>
 
-        <div className={`absolute inset-0 flex items-center justify-center text-sm font-bold ${ended ? "text-gray-500" : "text-yellow-500"}`}>
-          {ended ? "0%" : timeLeft.ready ? "100%" : `${Math.ceil(timeLeft.percent)}%`}
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
+          <p className="text-2xl font-mono font-bold text-white tracking-wider">
+            {timeText}
+          </p>
+          <p className={`text-lg font-black ${ended ? "text-gray-500" : "text-yellow-500"}`}>
+            {percentText}
+          </p>
         </div>
       </div>
 
-      <div className="text-center">
-        <p className="text-[10px] text-gray-400 mb-1">
-          TEMPO RESTANTE
-        </p>
-
-        <p className="text-lg font-mono font-bold text-white tracking-wider">
-          {ended || timeLeft.ready
-            ? "00:00:00"
-            : `${String(timeLeft.h).padStart(2, "0")}:${String(timeLeft.m).padStart(2, "0")}:${String(timeLeft.s).padStart(2, "0")}`}
-        </p>
-
-        <p className={`text-xs font-bold mt-1 ${
-          ended ? "text-gray-500" : timeLeft.ready ? "text-green-400" : "text-yellow-500"
-        }`}>
-          {ended ? "ENCERRADO" : timeLeft.ready ? "DISPONÍVEL" : "AGUARDANDO"}
-        </p>
-      </div>
+      <p className={`text-xs font-bold tracking-widest ${
+        ended ? "text-gray-500" : timeLeft.ready ? "text-green-400" : "text-yellow-500"
+      }`}>
+        {ended ? "ENCERRADO" : timeLeft.ready ? "DISPONÍVEL" : "AGUARDANDO"}
+      </p>
     </div>
   );
 };
@@ -1719,9 +1742,9 @@ const AssetTimer = ({ asset, ended }) => {
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-8">
       <div className="grid gap-4">
-        <h3 className="text-xl font-bold text-white">
-          Meus Ativos{" "}
-          <span className="text-yellow-500">Individuais</span>
+        <h3 className="text-2xl font-black text-white">
+          🎄 Meus Ativos{" "}
+          <span className="xmas-gold-text">Individuais</span>
         </h3>
 
         {myAssets.length === 0 ? (
@@ -1729,7 +1752,8 @@ const AssetTimer = ({ asset, ended }) => {
             Nenhum ativo adquirido.
           </div>
         ) : (
-          myAssets.map((asset) => {
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {myAssets.map((asset) => {
             const lastClaim = asset.last_claim
               ? new Date(asset.last_claim).getTime()
               : asset.created_at
@@ -1755,65 +1779,72 @@ const AssetTimer = ({ asset, ended }) => {
             return (
               <div
                 key={asset.id}
-                className={`bg-[#111] p-4 sm:p-5 rounded-3xl border border-[#222] flex flex-col sm:flex-row sm:items-center justify-between gap-5 hover:border-yellow-500/50 transition-all ${finalClaimDone ? 'opacity-70' : ''}`}
+                className={`relative overflow-hidden bg-[#111] rounded-3xl border border-[#222] hover:border-yellow-500/50 transition-all flex flex-col ${finalClaimDone ? 'opacity-70' : ''}`}
               >
-                <div className="flex items-center gap-3 w-full min-w-0">
+                {/* Foto grande do plano */}
+                <div className="relative">
                   <img
                     src={
                       asset.plans?.img ||
                       FALLBACK_PLANS_IMAGES[asset.plans?.name] ||
                       "https://via.placeholder.com/400"
                     }
-                    className="w-24 h-24 rounded-2xl object-cover"
+                    className="w-full h-60 sm:h-64 object-cover"
                     alt=""
                   />
-
-                  <div>
-                    <p className="text-white font-bold text-lg">
-                      {asset.plan_name_snapshot || asset.plans?.name || "Ativo"}
-                    </p>
-                    <p className="text-gray-500 text-xs">
-                      Investimento: R${" "}
-                      {Number(asset.plan_price_snapshot ?? asset.amount ?? asset.plans?.price ?? 0).toFixed(2)}
-                    </p>
-                    <p className="text-green-400 font-bold text-sm">
-                      + R${" "}
-                      {Number(asset.daily_yield_snapshot ?? asset.plans?.yield ?? 0).toFixed(2)}
-                      /dia
-                    </p>
-                    {expiresAtMs !== null && (
-                      <div className="mt-1 space-y-0.5">
-                        <p className="text-gray-400 text-xs">
-                          Válido até:{" "}
-                          <b className="text-white">
-                            {new Date(expiresAtMs).toLocaleDateString('pt-BR')}
-                          </b>
-                        </p>
-                        <p className={`text-xs font-bold ${
-                          finalClaimDone
-                            ? 'text-red-400'
-                            : isExpired
-                            ? 'text-orange-400'
-                            : 'text-yellow-500'
-                        }`}>
-                          {finalClaimDone
-                            ? 'Plano encerrado'
-                            : isExpired
-                            ? 'Prazo encerrado · colete o último rendimento'
-                            : `${daysLeft} ${daysLeft === 1 ? 'dia restante' : 'dias restantes'}`}
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#111] via-transparent to-black/30 pointer-events-none" />
+                  <SnowCap className="absolute top-0 left-0 w-full h-6 pointer-events-none" />
+                  <Ornaments className="right-4 z-10" />
+                  <div className="absolute bottom-3 left-3 w-10 h-10 rounded-xl bg-red-600/90 border border-red-300/40 flex items-center justify-center text-xl shadow-lg">🎁</div>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto">
+                {/* Nome e dados do plano */}
+                <div className="px-5 pt-4 text-center space-y-1">
+                  <p className="text-white font-black text-2xl">
+                    {asset.plan_name_snapshot || asset.plans?.name || "Ativo"}
+                  </p>
+                  <p className="text-gray-400 text-sm">
+                    Investimento: R${" "}
+                    {Number(asset.plan_price_snapshot ?? asset.amount ?? asset.plans?.price ?? 0).toFixed(2)}
+                  </p>
+                  <p className="text-green-400 font-bold text-base">
+                    + R${" "}
+                    {Number(asset.daily_yield_snapshot ?? asset.plans?.yield ?? 0).toFixed(2)}
+                    /dia
+                  </p>
+                  {expiresAtMs !== null && (
+                    <div className="pt-1 space-y-0.5">
+                      <p className="text-gray-400 text-xs">
+                        Válido até:{" "}
+                        <b className="text-white">
+                          {new Date(expiresAtMs).toLocaleDateString('pt-BR')}
+                        </b>
+                      </p>
+                      <p className={`text-xs font-bold ${
+                        finalClaimDone
+                          ? 'text-red-400'
+                          : isExpired
+                          ? 'text-orange-400'
+                          : 'text-yellow-500'
+                      }`}>
+                        {finalClaimDone
+                          ? 'Plano encerrado'
+                          : isExpired
+                          ? 'Prazo encerrado · colete o último rendimento'
+                          : `${daysLeft} ${daysLeft === 1 ? 'dia restante' : 'dias restantes'}`}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Relógio e botão */}
+                <div className="flex flex-col items-center gap-4 px-5 pt-5 pb-6">
                   <AssetTimer asset={asset} ended={finalClaimDone} />
 
                   <button
                     onClick={() => claimEarnings(asset.id)}
                     disabled={!canClaim || claimingId !== null}
-                    className="bg-yellow-500 text-black px-4 py-2 rounded-xl font-bold text-xs hover:bg-yellow-400 disabled:opacity-40"
+                    className="w-full bg-gradient-to-r from-yellow-300 to-yellow-500 text-black px-4 py-3 rounded-xl font-black text-sm shadow-lg shadow-yellow-500/10 hover:from-yellow-200 hover:to-yellow-400 disabled:opacity-40"
                   >
                     {claimingId === asset.id
                       ? "Processando..."
@@ -1822,9 +1853,12 @@ const AssetTimer = ({ asset, ended }) => {
                       : "Sacar Lucro"}
                   </button>
                 </div>
+
+                <div className="h-1.5 xmas-candy" />
               </div>
             );
-          })
+          })}
+          </div>
         )}
       </div>
     </div>
