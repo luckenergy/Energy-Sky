@@ -2040,6 +2040,14 @@ const AssetTimer = ({ asset, ended }) => {
     const [adminInvestments, setAdminInvestments] = useState([]);
     const [investSearch, setInvestSearch] = useState('');
     const [syncingWithdrawals, setSyncingWithdrawals] = useState(false);
+    // Clientes: planos, total investido e total sacado
+    const [clientSummary, setClientSummary] = useState([]);
+    const [clientsLoading, setClientsLoading] = useState(false);
+    const [clientsError, setClientsError] = useState('');
+    const [clientSearch, setClientSearch] = useState('');
+    const [selectedClient, setSelectedClient] = useState(null);
+    const [clientDetail, setClientDetail] = useState(null);
+    const [clientDetailLoading, setClientDetailLoading] = useState(false);
 
     const loadPromoAdmin = async () => {
       setPromoLoading(true);
@@ -2103,6 +2111,7 @@ const AssetTimer = ({ asset, ended }) => {
       loadAdminData();
       loadPromoAdmin();
       loadExpiryAdmin();
+      loadClientSummary();
     }, []);
 
     const saveGlobalDuration = async () => {
@@ -2133,6 +2142,37 @@ const AssetTimer = ({ asset, ended }) => {
       });
       if (error) return alert('Erro: ' + error.message);
       await loadExpiryAdmin();
+    };
+
+    const loadClientSummary = async () => {
+      setClientsLoading(true);
+      setClientsError('');
+      try {
+        const { data, error } = await supabase.rpc('admin_client_summary');
+        if (error) throw error;
+        setClientSummary(Array.isArray(data) ? data : []);
+      } catch (error) {
+        console.error('Erro ao carregar clientes:', error);
+        setClientsError(error.message || 'Não foi possível carregar os clientes.');
+      } finally {
+        setClientsLoading(false);
+      }
+    };
+
+    const openClient = async (client) => {
+      setSelectedClient(client);
+      setClientDetail(null);
+      setClientDetailLoading(true);
+      try {
+        const { data, error } = await supabase.rpc('admin_client_plans', { p_user_id: client.user_id });
+        if (error) throw error;
+        setClientDetail(data || { plans: [], withdrawals: [] });
+      } catch (error) {
+        alert('Erro ao carregar os planos do cliente: ' + error.message);
+        setSelectedClient(null);
+      } finally {
+        setClientDetailLoading(false);
+      }
     };
 
     const syncWithdrawals = async () => {
@@ -2341,6 +2381,207 @@ const AssetTimer = ({ asset, ended }) => {
             <h3 className="text-4xl font-black text-green-500">Operacional</h3>
           </div>
         </div>
+
+        <section className="bg-[#111] rounded-3xl border border-yellow-500/30 p-5 md:p-6 space-y-5">
+          <div className="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 className="text-xl font-bold text-white">🎄 Clientes: planos, investido e sacado</h3>
+              <p className="text-gray-500 text-sm mt-1">Veja tudo o que cada cliente comprou e sacou. Clique em "Ver planos" para abrir os detalhes.</p>
+            </div>
+            <button onClick={loadClientSummary} disabled={clientsLoading} className="bg-[#222] text-white px-4 py-2 rounded-xl font-bold disabled:opacity-50">
+              {clientsLoading ? 'Atualizando...' : 'Atualizar lista'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="bg-[#1a1a1a] rounded-2xl p-4">
+              <p className="text-gray-500 text-xs">CLIENTES COM PLANO OU SAQUE</p>
+              <p className="text-white text-2xl font-black mt-1">{clientSummary.length}</p>
+            </div>
+            <div className="bg-[#1a1a1a] rounded-2xl p-4">
+              <p className="text-gray-500 text-xs">TOTAL INVESTIDO (TODOS)</p>
+              <p className="text-green-400 text-2xl font-black mt-1">{money(clientSummary.reduce((t, c) => t + Number(c.total_invested || 0), 0))}</p>
+            </div>
+            <div className="bg-[#1a1a1a] rounded-2xl p-4">
+              <p className="text-gray-500 text-xs">TOTAL SACADO (CONCLUÍDO)</p>
+              <p className="text-yellow-500 text-2xl font-black mt-1">{money(clientSummary.reduce((t, c) => t + Number(c.total_withdrawn || 0), 0))}</p>
+            </div>
+          </div>
+
+          <input
+            value={clientSearch}
+            onChange={e => setClientSearch(e.target.value)}
+            placeholder="Buscar cliente por nome ou e-mail"
+            className="w-full bg-black border border-gray-700 p-3 rounded-xl text-white"
+          />
+
+          {clientsError && <p className="text-red-400 text-sm">{clientsError}</p>}
+
+          {clientsLoading ? (
+            <div className="text-gray-400 py-6">Carregando clientes...</div>
+          ) : clientSummary.length === 0 ? (
+            <div className="text-gray-500 py-6">Nenhum cliente com plano ou saque ainda.</div>
+          ) : (
+            <div className="overflow-x-auto max-h-[28rem] overflow-y-auto">
+              <table className="w-full text-left text-xs min-w-[760px]">
+                <thead className="text-gray-400 bg-[#1a1a1a] sticky top-0">
+                  <tr>
+                    <th className="p-3">Cliente</th>
+                    <th className="p-3">Planos</th>
+                    <th className="p-3">Investido</th>
+                    <th className="p-3">Sacado</th>
+                    <th className="p-3">Saque pendente</th>
+                    <th className="p-3">Saldo</th>
+                    <th className="p-3"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {clientSummary
+                    .filter(c => `${c.full_name || ''} ${c.email || ''}`.toLowerCase().includes(clientSearch.toLowerCase()))
+                    .map(c => (
+                      <tr key={c.user_id} className="border-t border-[#222]">
+                        <td className="p-3">
+                          <p className="text-white font-bold">{c.full_name || 'Sem nome'}</p>
+                          <p className="text-gray-500">{c.email || '—'}</p>
+                        </td>
+                        <td className="p-3 text-white">{c.plans_count}</td>
+                        <td className="p-3 text-green-400 font-bold">{money(c.total_invested)}</td>
+                        <td className="p-3 text-yellow-500 font-bold">{money(c.total_withdrawn)}</td>
+                        <td className="p-3 text-orange-400">{Number(c.withdrawn_pending) > 0 ? money(c.withdrawn_pending) : '—'}</td>
+                        <td className="p-3 text-gray-300">{money(c.balance)}</td>
+                        <td className="p-3">
+                          <button onClick={() => openClient(c)} className="bg-yellow-500 text-black px-3 py-2 rounded-lg font-bold">
+                            Ver planos
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {selectedClient && (
+            <div
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+              onClick={() => setSelectedClient(null)}
+            >
+              <div
+                className="w-full max-w-3xl max-h-[88vh] overflow-y-auto bg-[#111] border border-[#333] rounded-3xl p-6 space-y-5"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-2xl font-black text-white break-words">{selectedClient.full_name || 'Sem nome'}</h3>
+                    <p className="text-gray-500 text-sm break-all">{selectedClient.email || '—'}</p>
+                  </div>
+                  <button onClick={() => setSelectedClient(null)} className="bg-[#222] text-white px-4 py-2 rounded-xl font-bold shrink-0">
+                    Fechar
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="bg-[#1a1a1a] rounded-2xl p-4">
+                    <p className="text-gray-500 text-xs">PLANOS</p>
+                    <p className="text-white text-xl font-black mt-1">{selectedClient.plans_count}</p>
+                  </div>
+                  <div className="bg-[#1a1a1a] rounded-2xl p-4">
+                    <p className="text-gray-500 text-xs">INVESTIU</p>
+                    <p className="text-green-400 text-xl font-black mt-1">{money(selectedClient.total_invested)}</p>
+                    <p className="text-gray-500 text-[10px] mt-1">{money(selectedClient.total_invested_real)} com saldo real</p>
+                  </div>
+                  <div className="bg-[#1a1a1a] rounded-2xl p-4">
+                    <p className="text-gray-500 text-xs">SACOU</p>
+                    <p className="text-yellow-500 text-xl font-black mt-1">{money(selectedClient.total_withdrawn)}</p>
+                  </div>
+                  <div className="bg-[#1a1a1a] rounded-2xl p-4">
+                    <p className="text-gray-500 text-xs">SAQUE PENDENTE</p>
+                    <p className="text-orange-400 text-xl font-black mt-1">{money(selectedClient.withdrawn_pending)}</p>
+                  </div>
+                </div>
+
+                {clientDetailLoading || !clientDetail ? (
+                  <div className="text-gray-400 py-6 text-center">Carregando...</div>
+                ) : (
+                  <>
+                    <div className="space-y-3">
+                      <h4 className="text-lg font-bold text-white">Planos adquiridos</h4>
+                      {clientDetail.plans?.length ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs min-w-[640px]">
+                            <thead className="text-gray-400 bg-[#1a1a1a]">
+                              <tr>
+                                <th className="p-3">Plano</th>
+                                <th className="p-3">Valor</th>
+                                <th className="p-3">Rende/dia</th>
+                                <th className="p-3">Origem</th>
+                                <th className="p-3">Compra</th>
+                                <th className="p-3">Vence</th>
+                                <th className="p-3">Situação</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {clientDetail.plans.map(pl => (
+                                <tr key={pl.id} className="border-t border-[#222]">
+                                  <td className="p-3 text-white font-bold">{pl.plan_name_snapshot || 'Plano'}</td>
+                                  <td className="p-3 text-green-400">{money(pl.amount)}</td>
+                                  <td className="p-3 text-gray-300">{money(pl.daily_yield_snapshot)}</td>
+                                  <td className="p-3 text-gray-400">{pl.funding_source === 'promo' ? 'Bônus' : pl.funding_source === 'coupon_plan' ? 'Cupom' : 'Saldo real'}</td>
+                                  <td className="p-3 text-gray-400">{pl.created_at ? new Date(pl.created_at).toLocaleDateString('pt-BR') : '—'}</td>
+                                  <td className="p-3 text-yellow-500">{pl.expires_at ? new Date(pl.expires_at).toLocaleDateString('pt-BR') : '—'}</td>
+                                  <td className="p-3">
+                                    <span className={`px-2 py-1 rounded-lg font-bold ${['active', 'ativo'].includes(pl.status) ? 'bg-green-500/10 text-green-400' : 'bg-gray-500/10 text-gray-400'}`}>
+                                      {['active', 'ativo'].includes(pl.status) ? 'Ativo' : ['cancelled', 'cancelado'].includes(pl.status) ? 'Cancelado' : 'Encerrado'}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-gray-500 text-sm">Este cliente ainda não comprou planos.</p>
+                      )}
+                    </div>
+
+                    <div className="space-y-3">
+                      <h4 className="text-lg font-bold text-white">Saques</h4>
+                      {clientDetail.withdrawals?.length ? (
+                        <div className="divide-y divide-[#222]">
+                          {clientDetail.withdrawals.map(w => (
+                            <div key={w.id} className="py-3 flex items-center justify-between gap-3">
+                              <div>
+                                <p className="text-white font-bold">{money(w.amount)}</p>
+                                <p className="text-gray-500 text-xs">{w.created_at ? new Date(w.created_at).toLocaleString('pt-BR') : '—'}</p>
+                              </div>
+                              <span className={`px-2 py-1 rounded-lg text-xs font-bold ${
+                                ['completed', 'paid'].includes(w.status)
+                                  ? 'bg-green-500/10 text-green-400'
+                                  : w.status === 'failed' || w.status === 'rejected'
+                                  ? 'bg-red-500/10 text-red-400'
+                                  : 'bg-orange-500/10 text-orange-400'
+                              }`}>
+                                {['completed', 'paid'].includes(w.status)
+                                  ? 'Concluído'
+                                  : w.status === 'failed'
+                                  ? 'Falhou (estornado)'
+                                  : w.status === 'rejected'
+                                  ? 'Rejeitado'
+                                  : 'Pendente'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-gray-500 text-sm">Nenhum saque solicitado.</p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
 
         <section className="bg-[#111] rounded-3xl border border-[#222] p-5 md:p-6 space-y-5">
           <div>
